@@ -1,0 +1,488 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Task Service API",
+    "version": "4.0.0",
+    "description": "CRUD API for tasks and recurring task templates with preview, history, versioning, pause, archive and sorting."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080"
+    }
+  ],
+  "tags": [
+    { "name": "Tasks" },
+    { "name": "TaskTemplates" }
+  ],
+  "paths": {
+    "/api/v1/tasks": {
+      "get": {
+        "tags": ["Tasks"],
+        "summary": "List tasks",
+        "parameters": [
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["new", "in_progress", "done"] } },
+          { "name": "date_from", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "date_to", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "source_template_id", "in": "query", "schema": { "type": "integer", "format": "int64" } },
+          { "name": "sort_by", "in": "query", "schema": { "type": "string", "enum": ["scheduled_for", "created_at", "updated_at", "status", "id"] } },
+          { "name": "sort_order", "in": "query", "schema": { "type": "string", "enum": ["asc", "desc"] } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 100 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Task list",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TaskListResponse" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Tasks"],
+        "summary": "Create task",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateTaskRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created task",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Task" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tasks/{id}": {
+      "get": {
+        "tags": ["Tasks"],
+        "summary": "Get task by ID",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Task",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["Tasks"],
+        "summary": "Update task",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateTaskRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated task",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Tasks"],
+        "summary": "Delete task",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } }
+        ],
+        "responses": {
+          "204": { "description": "Deleted" }
+        }
+      }
+    },
+    "/api/v1/task-templates/preview": {
+      "post": {
+        "tags": ["TaskTemplates"],
+        "summary": "Preview recurring task dates",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateTaskTemplateRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Preview dates",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskTemplatePreview" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/task-templates": {
+      "get": {
+        "tags": ["TaskTemplates"],
+        "summary": "List recurring task templates",
+        "parameters": [
+          { "name": "recurrence", "in": "query", "schema": { "type": "string", "enum": ["daily", "monthly_day", "specific_dates", "monthly_parity"] } },
+          { "name": "is_paused", "in": "query", "schema": { "type": "boolean" } },
+          { "name": "completed", "in": "query", "schema": { "type": "boolean" } },
+          { "name": "is_inactive", "in": "query", "schema": { "type": "boolean" } },
+          { "name": "include_inactive", "in": "query", "schema": { "type": "boolean" } },
+          { "name": "sort_by", "in": "query", "schema": { "type": "string", "enum": ["created_at", "updated_at", "start_date", "title", "id"] } },
+          { "name": "sort_order", "in": "query", "schema": { "type": "string", "enum": ["asc", "desc"] } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 100 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Template list",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TaskTemplateListResponse" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["TaskTemplates"],
+        "summary": "Create recurring task template",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateTaskTemplateRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Created template",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskTemplate" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/task-templates/{id}": {
+      "get": {
+        "tags": ["TaskTemplates"],
+        "summary": "Get recurring task template by ID",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Template",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskTemplate" } } }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["TaskTemplates"],
+        "summary": "Update recurring task template",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateTaskTemplateRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated template",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskTemplate" } } }
+          },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      },
+      "delete": {
+        "tags": ["TaskTemplates"],
+        "summary": "Soft delete recurring task template",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
+          { "name": "version", "in": "query", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } }
+        ],
+        "responses": {
+          "204": { "description": "Deleted" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/api/v1/task-templates/{id}/history": {
+      "get": {
+        "tags": ["TaskTemplates"],
+        "summary": "Get recurring task template history",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Template history",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskTemplateHistoryResponse" } } }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/task-templates/{id}/pause": {
+      "post": {
+        "tags": ["TaskTemplates"],
+        "summary": "Pause recurring task template",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PauseTaskTemplateRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Paused template",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskTemplate" } } }
+          },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/api/v1/task-templates/{id}/resume": {
+      "post": {
+        "tags": ["TaskTemplates"],
+        "summary": "Resume recurring task template",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/VersionedActionRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Resumed template",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskTemplate" } } }
+          },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/api/v1/task-templates/{id}/archive": {
+      "post": {
+        "tags": ["TaskTemplates"],
+        "summary": "Archive recurring task template",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/VersionedActionRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Archived template",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskTemplate" } } }
+          },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/api/v1/task-templates/{id}/activate": {
+      "post": {
+        "tags": ["TaskTemplates"],
+        "summary": "Activate recurring task template",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/VersionedActionRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Activated template",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskTemplate" } } }
+          },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "NotFound": {
+        "description": "Resource not found",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Version conflict",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "CreateTaskRequest": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "status": { "type": "string", "enum": ["new", "in_progress", "done"] },
+          "scheduled_for": { "type": "string", "format": "date" }
+        }
+      },
+      "UpdateTaskRequest": {
+        "allOf": [{ "$ref": "#/components/schemas/CreateTaskRequest" }]
+      },
+      "Recurrence": {
+        "type": "object",
+        "required": ["type"],
+        "properties": {
+          "type": { "type": "string", "enum": ["daily", "monthly_day", "specific_dates", "monthly_parity"] },
+          "every_n_days": { "type": "integer", "minimum": 1 },
+          "day_of_month": { "type": "integer", "minimum": 1, "maximum": 30 },
+          "parity": { "type": "string", "enum": ["even", "odd"] },
+          "specific_dates": { "type": "array", "items": { "type": "string", "format": "date" } }
+        }
+      },
+      "CreateTaskTemplateRequest": {
+        "type": "object",
+        "required": ["title", "start_date", "recurrence"],
+        "properties": {
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "initial_status": { "type": "string", "enum": ["new", "in_progress", "done"] },
+          "start_date": { "type": "string", "format": "date" },
+          "end_date": { "type": "string", "format": "date" },
+          "max_occurrences": { "type": "integer", "minimum": 1 },
+          "is_inactive": { "type": "boolean" },
+          "is_paused": { "type": "boolean" },
+          "paused_until": { "type": "string", "format": "date" },
+          "recurrence": { "$ref": "#/components/schemas/Recurrence" }
+        }
+      },
+      "UpdateTaskTemplateRequest": {
+        "allOf": [{ "$ref": "#/components/schemas/CreateTaskTemplateRequest" }],
+        "properties": {
+          "version": { "type": "integer", "format": "int64", "minimum": 1 },
+          "apply_mode": { "type": "string", "enum": ["all", "new_only", "none"] }
+        }
+      },
+      "PauseTaskTemplateRequest": {
+        "type": "object",
+        "required": ["version"],
+        "properties": {
+          "version": { "type": "integer", "format": "int64", "minimum": 1 },
+          "paused_until": { "type": "string", "format": "date" }
+        }
+      },
+      "VersionedActionRequest": {
+        "type": "object",
+        "required": ["version"],
+        "properties": {
+          "version": { "type": "integer", "format": "int64", "minimum": 1 }
+        }
+      },
+      "Task": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "format": "int64" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "status": { "type": "string", "enum": ["new", "in_progress", "done"] },
+          "scheduled_for": { "type": "string", "format": "date" },
+          "source_template_id": { "type": "integer", "format": "int64", "nullable": true },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "TaskListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Task" }
+          },
+          "total": { "type": "integer" }
+        }
+      },
+      "TaskTemplate": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "format": "int64" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "initial_status": { "type": "string", "enum": ["new", "in_progress", "done"] },
+          "start_date": { "type": "string", "format": "date" },
+          "end_date": { "type": "string", "format": "date" },
+          "max_occurrences": { "type": "integer" },
+          "is_inactive": { "type": "boolean" },
+          "is_paused": { "type": "boolean" },
+          "paused_until": { "type": "string", "format": "date" },
+          "is_completed": { "type": "boolean" },
+          "next_scheduled_date": { "type": "string", "format": "date" },
+          "generated_until": { "type": "string", "format": "date" },
+          "generated_count": { "type": "integer" },
+          "version": { "type": "integer", "format": "int64" },
+          "recurrence": { "$ref": "#/components/schemas/Recurrence" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "TaskTemplateListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/TaskTemplate" }
+          },
+          "total": { "type": "integer" }
+        }
+      },
+      "TaskTemplatePreview": {
+        "type": "object",
+        "properties": {
+          "dates": {
+            "type": "array",
+            "items": { "type": "string", "format": "date" }
+          },
+          "truncated": { "type": "boolean" }
+        }
+      },
+      "TaskTemplateHistoryEvent": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "format": "int64" },
+          "type": { "type": "string" },
+          "payload": { "type": "object", "additionalProperties": true },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "TaskTemplateHistoryResponse": {
+        "type": "object",
+        "properties": {
+          "template": { "$ref": "#/components/schemas/TaskTemplate" },
+          "tasks": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Task" }
+          },
+          "events": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/TaskTemplateHistoryEvent" }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "string" }
+        }
+      }
+    }
+  }
+}
