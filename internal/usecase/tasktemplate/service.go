@@ -147,21 +147,18 @@ func (s *Service) Resume(ctx context.Context, id int64, version int64) (*tasktem
 		return nil, err
 	}
 
-	var resumed *tasktemplatedomain.Template
-	if err := s.tx.WithinTransaction(ctx, func(txCtx context.Context) error {
-		var txErr error
-		resumed, txErr = s.templates.Resume(txCtx, id, version)
-		if txErr != nil {
-			return txErr
-		}
-		if txErr := s.templates.AddHistoryEvent(txCtx, id, tasktemplatedomain.HistoryEventResumed, map[string]any{
-			"version": resumed.Version,
-		}); txErr != nil {
-			return txErr
+	resumed, err := s.runVersionedTemplateMutation(ctx, id, version, func(txCtx context.Context) (*tasktemplatedomain.Template, error) {
+		return s.templates.Resume(txCtx, id, version)
+	}, func(txCtx context.Context, template *tasktemplatedomain.Template) error {
+		if err := s.templates.AddHistoryEvent(txCtx, id, tasktemplatedomain.HistoryEventResumed, map[string]any{
+			"version": template.Version,
+		}); err != nil {
+			return err
 		}
 
-		return s.regenerateFutureTasks(txCtx, resumed, ApplyModeAll)
-	}); err != nil {
+		return s.regenerateFutureTasks(txCtx, template, ApplyModeAll)
+	})
+	if err != nil {
 		return nil, err
 	}
 
@@ -178,23 +175,20 @@ func (s *Service) Pause(ctx context.Context, id int64, input PauseInput) (*taskt
 		return nil, err
 	}
 
-	var paused *tasktemplatedomain.Template
-	if err := s.tx.WithinTransaction(ctx, func(txCtx context.Context) error {
-		var txErr error
-		paused, txErr = s.templates.Pause(txCtx, id, normalized.Version, normalized.PausedUntil)
-		if txErr != nil {
-			return txErr
-		}
-		if txErr := s.tasks.DeleteFutureByTemplateID(txCtx, id, nextDay(s.now()), nil); txErr != nil {
-			return txErr
+	paused, err := s.runVersionedTemplateMutation(ctx, id, normalized.Version, func(txCtx context.Context) (*tasktemplatedomain.Template, error) {
+		return s.templates.Pause(txCtx, id, normalized.Version, normalized.PausedUntil)
+	}, func(txCtx context.Context, template *tasktemplatedomain.Template) error {
+		if err := s.tasks.DeleteFutureByTemplateID(txCtx, id, nextDay(s.now()), nil); err != nil {
+			return err
 		}
 
-		payload := map[string]any{"version": paused.Version}
+		payload := map[string]any{"version": template.Version}
 		if normalized.PausedUntil != nil {
 			payload["paused_until"] = normalized.PausedUntil.Format(time.DateOnly)
 		}
 		return s.templates.AddHistoryEvent(txCtx, id, tasktemplatedomain.HistoryEventPaused, payload)
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, err
 	}
 
@@ -209,21 +203,18 @@ func (s *Service) Archive(ctx context.Context, id int64, version int64) (*taskte
 		return nil, err
 	}
 
-	var archived *tasktemplatedomain.Template
-	if err := s.tx.WithinTransaction(ctx, func(txCtx context.Context) error {
-		var txErr error
-		archived, txErr = s.templates.Archive(txCtx, id, version)
-		if txErr != nil {
-			return txErr
-		}
-		if txErr := s.tasks.DeleteFutureByTemplateID(txCtx, id, nextDay(s.now()), nil); txErr != nil {
-			return txErr
+	archived, err := s.runVersionedTemplateMutation(ctx, id, version, func(txCtx context.Context) (*tasktemplatedomain.Template, error) {
+		return s.templates.Archive(txCtx, id, version)
+	}, func(txCtx context.Context, template *tasktemplatedomain.Template) error {
+		if err := s.tasks.DeleteFutureByTemplateID(txCtx, id, nextDay(s.now()), nil); err != nil {
+			return err
 		}
 
 		return s.templates.AddHistoryEvent(txCtx, id, tasktemplatedomain.HistoryEventArchived, map[string]any{
-			"version": archived.Version,
+			"version": template.Version,
 		})
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, err
 	}
 
@@ -238,21 +229,18 @@ func (s *Service) Activate(ctx context.Context, id int64, version int64) (*taskt
 		return nil, err
 	}
 
-	var activated *tasktemplatedomain.Template
-	if err := s.tx.WithinTransaction(ctx, func(txCtx context.Context) error {
-		var txErr error
-		activated, txErr = s.templates.Activate(txCtx, id, version)
-		if txErr != nil {
-			return txErr
-		}
-		if txErr := s.templates.AddHistoryEvent(txCtx, id, tasktemplatedomain.HistoryEventActivated, map[string]any{
-			"version": activated.Version,
-		}); txErr != nil {
-			return txErr
+	activated, err := s.runVersionedTemplateMutation(ctx, id, version, func(txCtx context.Context) (*tasktemplatedomain.Template, error) {
+		return s.templates.Activate(txCtx, id, version)
+	}, func(txCtx context.Context, template *tasktemplatedomain.Template) error {
+		if err := s.templates.AddHistoryEvent(txCtx, id, tasktemplatedomain.HistoryEventActivated, map[string]any{
+			"version": template.Version,
+		}); err != nil {
+			return err
 		}
 
-		return s.regenerateFutureTasks(txCtx, activated, ApplyModeAll)
-	}); err != nil {
+		return s.regenerateFutureTasks(txCtx, template, ApplyModeAll)
+	})
+	if err != nil {
 		return nil, err
 	}
 
@@ -482,4 +470,27 @@ func isTemplatePaused(template *tasktemplatedomain.Template, today time.Time) bo
 	}
 
 	return false
+}
+
+func (s *Service) runVersionedTemplateMutation(
+	ctx context.Context,
+	id int64,
+	version int64,
+	mutate func(ctx context.Context) (*tasktemplatedomain.Template, error),
+	after func(ctx context.Context, template *tasktemplatedomain.Template) error,
+) (*tasktemplatedomain.Template, error) {
+	var template *tasktemplatedomain.Template
+	if err := s.tx.WithinTransaction(ctx, func(txCtx context.Context) error {
+		var txErr error
+		template, txErr = mutate(txCtx)
+		if txErr != nil {
+			return txErr
+		}
+
+		return after(txCtx, template)
+	}); err != nil {
+		return nil, err
+	}
+
+	return template, nil
 }

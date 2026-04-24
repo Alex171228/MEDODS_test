@@ -274,51 +274,51 @@ func taskTemplateListFilterFromRequest(r *http.Request) (tasktemplateusecase.Lis
 	query := r.URL.Query()
 	filter := tasktemplateusecase.ListFilter{}
 
-	if limit := query.Get("limit"); limit != "" {
-		value, err := strconv.Atoi(limit)
-		if err != nil {
-			return tasktemplateusecase.ListFilter{}, errors.New("invalid limit")
-		}
-		filter.Limit = value
+	limit, err := parseOptionalIntQuery(r, "limit")
+	if err != nil {
+		return tasktemplateusecase.ListFilter{}, err
 	}
-	if offset := query.Get("offset"); offset != "" {
-		value, err := strconv.Atoi(offset)
-		if err != nil {
-			return tasktemplateusecase.ListFilter{}, errors.New("invalid offset")
-		}
-		filter.Offset = value
+	if limit != nil {
+		filter.Limit = *limit
+	}
+	offset, err := parseOptionalIntQuery(r, "offset")
+	if err != nil {
+		return tasktemplateusecase.ListFilter{}, err
+	}
+	if offset != nil {
+		filter.Offset = *offset
 	}
 	if recurrence := query.Get("recurrence"); recurrence != "" {
 		value := tasktemplatedomain.RecurrenceType(recurrence)
 		filter.Recurrence = &value
 	}
-	if paused := query.Get("is_paused"); paused != "" {
-		value, err := strconv.ParseBool(paused)
-		if err != nil {
-			return tasktemplateusecase.ListFilter{}, errors.New("invalid is_paused")
-		}
-		filter.IsPaused = &value
+	paused, err := parseOptionalBoolQuery(r, "is_paused")
+	if err != nil {
+		return tasktemplateusecase.ListFilter{}, err
 	}
-	if completed := query.Get("completed"); completed != "" {
-		value, err := strconv.ParseBool(completed)
-		if err != nil {
-			return tasktemplateusecase.ListFilter{}, errors.New("invalid completed")
-		}
-		filter.Completed = &value
+	if paused != nil {
+		filter.IsPaused = paused
 	}
-	if inactive := query.Get("is_inactive"); inactive != "" {
-		value, err := strconv.ParseBool(inactive)
-		if err != nil {
-			return tasktemplateusecase.ListFilter{}, errors.New("invalid is_inactive")
-		}
-		filter.IsInactive = &value
+	completed, err := parseOptionalBoolQuery(r, "completed")
+	if err != nil {
+		return tasktemplateusecase.ListFilter{}, err
 	}
-	if includeInactive := query.Get("include_inactive"); includeInactive != "" {
-		value, err := strconv.ParseBool(includeInactive)
-		if err != nil {
-			return tasktemplateusecase.ListFilter{}, errors.New("invalid include_inactive")
-		}
-		filter.IncludeInactive = value
+	if completed != nil {
+		filter.Completed = completed
+	}
+	inactive, err := parseOptionalBoolQuery(r, "is_inactive")
+	if err != nil {
+		return tasktemplateusecase.ListFilter{}, err
+	}
+	if inactive != nil {
+		filter.IsInactive = inactive
+	}
+	includeInactive, err := parseOptionalBoolQuery(r, "include_inactive")
+	if err != nil {
+		return tasktemplateusecase.ListFilter{}, err
+	}
+	if includeInactive != nil {
+		filter.IncludeInactive = *includeInactive
 	}
 	filter.SortBy = query.Get("sort_by")
 	filter.SortOrder = query.Get("sort_order")

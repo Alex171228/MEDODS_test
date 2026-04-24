@@ -192,23 +192,23 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 }
 
 func taskListInputFromRequest(r *http.Request) (taskusecase.ListInput, error) {
-	query := r.URL.Query()
 	input := taskusecase.ListInput{}
 
-	if limit := query.Get("limit"); limit != "" {
-		value, err := strconv.Atoi(limit)
-		if err != nil {
-			return taskusecase.ListInput{}, errors.New("invalid limit")
-		}
-		input.Limit = value
+	limit, err := parseOptionalIntQuery(r, "limit")
+	if err != nil {
+		return taskusecase.ListInput{}, err
 	}
-	if offset := query.Get("offset"); offset != "" {
-		value, err := strconv.Atoi(offset)
-		if err != nil {
-			return taskusecase.ListInput{}, errors.New("invalid offset")
-		}
-		input.Offset = value
+	if limit != nil {
+		input.Limit = *limit
 	}
+	offset, err := parseOptionalIntQuery(r, "offset")
+	if err != nil {
+		return taskusecase.ListInput{}, err
+	}
+	if offset != nil {
+		input.Offset = *offset
+	}
+	query := r.URL.Query()
 	if rawStatus := query.Get("status"); rawStatus != "" {
 		status := taskdomain.Status(rawStatus)
 		input.Status = &status
@@ -227,12 +227,12 @@ func taskListInputFromRequest(r *http.Request) (taskusecase.ListInput, error) {
 		}
 		input.DateTo = &date
 	}
-	if rawTemplateID := query.Get("source_template_id"); rawTemplateID != "" {
-		value, err := strconv.ParseInt(rawTemplateID, 10, 64)
-		if err != nil {
-			return taskusecase.ListInput{}, errors.New("invalid source_template_id")
-		}
-		input.SourceTemplateID = &value
+	templateID, err := parseOptionalInt64Query(r, "source_template_id")
+	if err != nil {
+		return taskusecase.ListInput{}, err
+	}
+	if templateID != nil {
+		input.SourceTemplateID = templateID
 	}
 	input.SortBy = query.Get("sort_by")
 	input.SortOrder = query.Get("sort_order")
